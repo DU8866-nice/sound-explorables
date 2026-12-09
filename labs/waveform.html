@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>波形与音色 · 动手玩声音</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="../assets/icon.svg">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="site">
+  <a class="brand" href="../">动手玩声音</a>
+  <nav aria-label="翻页"><a href="../">← 目录</a><a href="adsr.html">包络 ADSR →</a></nav>
+</header>
+<main id="main">
+  <p class="eyebrow">实验 1 · 音色</p>
+  <h1>波形与音色：同一个音，为什么钢琴和长笛听起来不一样</h1>
+  <p class="lede">任何一个有音高的声音，都是一个基频加上它的整数倍频率（谐波）。音高由基频决定，音色由各个谐波有多响决定。下面有 8 个谐波的音量推子：点“播放”，一边听一边推，看波形和频谱怎么跟着变。</p>
+
+  <section class="bench" aria-label="实验台">
+    <div class="controls">
+      <button id="play" class="play" type="button" aria-pressed="false">▶ 播放</button>
+      <label>波形
+        <select id="shape"><option value="sine">正弦波</option><option value="square">方波</option><option value="saw" selected>锯齿波</option><option value="triangle">三角波</option><option value="custom">自定义</option></select>
+      </label>
+      <label for="note">音高 <input id="note" type="range" min="45" max="81" step="1" value="57"> <output for="note"></output></label>
+      <label for="vol">音量 <input id="vol" type="range" min="0" max="0.6" step="0.01" value="0.25"> <output for="vol"></output></label>
+    </div>
+    <div class="controls" id="harm"></div>
+    <div class="plots" style="grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))">
+      <figure>
+        <canvas id="wave" role="img" aria-label="波形"></canvas>
+        <figcaption>波形（两个周期）</figcaption>
+      </figure>
+      <figure>
+        <canvas id="spec" role="img" aria-label="频谱"></canvas>
+        <figcaption>频谱：每根柱子是一个谐波，横轴是频率</figcaption>
+      </figure>
+    </div>
+    <p class="readout" id="readout" aria-live="polite"></p>
+  </section>
+
+  <h2>动手试试</h2>
+  <ol class="try">
+    <li>选“正弦波”再点播放：只有基频，声音像音叉，干净但单薄。再依次换成三角波、方波、锯齿波：音高没变，声音越来越亮、越来越“刺”。</li>
+    <li>选方波，看频谱：只有奇数次谐波（1、3、5、7 次）。单簧管的声音就有这个特点，所以听起来有点“空”。</li>
+    <li>选锯齿波，把第 1 个推子拉到 0：基频没了，可你多半还是听得出同一个音高。大脑会根据谐波之间的间隔“补出”基频，这叫缺失基频，小喇叭的手机也能让你听出低音靠的就是它。</li>
+    <li>自己推出一个音色：只留第 1、2、4、8 个谐波（都是八度关系），声音像风琴；加大第 3、5 个，声音更像铜管。</li>
+  </ol>
+
+  <h2>原理</h2>
+  <p>基频为 <var>f</var> 的周期信号可以写成傅里叶级数：</p>
+  <p class="formula"><var>x</var>(<var>t</var>) = Σ<sub><var>k</var>=1</sub> <var>a<sub>k</sub></var> sin(2π<var>kf</var><var>t</var>)</p>
+  <p>方波的 <var>a<sub>k</sub></var> = 1/<var>k</var>（只取奇数 <var>k</var>），锯齿波是 1/<var>k</var>（全部 <var>k</var>），三角波是 ±1/<var>k</var>²（奇数 <var>k</var>）。高次谐波衰减得越慢，声音越亮。浏览器用 Web Audio 的 PeriodicWave 按这张振幅表实时合成，你听到的就是图上的波形。</p>
+
+  <h2>要点</h2>
+  <ul class="points">
+    <li>“亮度”可以用谐波的加权平均序号粗略衡量（读数里的“谐波重心”），这就是音频里常说的频谱质心。</li>
+    <li>真实乐器的谐波会随时间变化：钢琴刚按下时高次谐波多，很快衰减。下一个实验讲音量随时间的变化。</li>
+    <li>音量请从小开始调，戴耳机时尤其注意。</li>
+  </ul>
+
+  <nav class="pager" aria-label="翻页"><a href="../">← 目录</a><a href="adsr.html">实验 2 包络 ADSR →</a></nav>
+</main>
+<footer>动手玩声音 · <a href="https://github.com/DU8866-nice/sound-explorables">GitHub</a></footer>
+
+<script type="module">
+import { Plot, control } from "../assets/plot.js";
+import { harmonics, additive, brightness, midiToFreq, noteName } from "../assets/sound.js";
+import { Tone, setVolume } from "../assets/audio.js";
+
+const N = 8;
+const box = document.getElementById("harm");
+box.innerHTML = Array.from({ length: N }, (_, i) => `<label for="h${i}">第 ${i + 1} 次谐波 <input id="h${i}" type="range" min="-1" max="1" step="0.01" value="0"> <output for="h${i}"></output></label>`).join("");
+const hs = Array.from({ length: N }, (_, i) => document.getElementById(`h${i}`));
+const shapeEl = document.getElementById("shape");
+
+const wavePlot = new Plot(document.getElementById("wave"), { x: [0, 2], y: [-1.6, 1.6], xLabel: "周期", yTicks: [-1, 0, 1], xTicks: [0, 0.5, 1, 1.5, 2] });
+const spec = new Plot(document.getElementById("spec"), { x: [0, 8.8], y: [0, 1.1], xLabel: "频率 / Hz", xTicks: [1, 2, 3, 4, 5, 6, 7, 8], yTicks: [0, 0.5, 1] });
+
+let tone = null;
+const amps = () => hs.map((h) => parseFloat(h.value));
+const note = control("note", update, (v) => `${noteName(v)}（${midiToFreq(v).toFixed(1)} Hz）`);
+const vol = control("vol", () => setVolume(vol()), (v) => `${Math.round(v * 100)}%`);
+for (const [i, h] of hs.entries()) {
+  h.addEventListener("input", () => { shapeEl.value = "custom"; update(); });
+  h.nextElementSibling.textContent = "";
+}
+function loadShape() {
+  if (shapeEl.value === "custom") return;
+  harmonics(shapeEl.value, N).forEach((a, i) => { hs[i].value = String(+a.toFixed(2)); });
+  update();
+}
+shapeEl.addEventListener("input", loadShape);
+
+const playBtn = document.getElementById("play");
+playBtn.addEventListener("click", () => {
+  if (tone) { tone.stop(); tone = null; }
+  else { setVolume(vol()); tone = new Tone({ amps: amps(), freq: midiToFreq(note()) }); }
+  playBtn.setAttribute("aria-pressed", String(!!tone));
+  playBtn.textContent = tone ? "■ 停止" : "▶ 播放";
+});
+
+function update() {
+  const a = amps(), f = midiToFreq(note());
+  hs.forEach((h, i) => { h.nextElementSibling.textContent = (+h.value).toFixed(2); });
+  const peak = Math.max(0.2, ...Array.from({ length: 200 }, (_, i) => Math.abs(additive(a, i / 200))));
+  wavePlot.o.y = [-peak * 1.15, peak * 1.15];
+  wavePlot.begin().fn((t) => additive(a, t), "--c1", 2.4, [], 800).end();
+  spec.o.xFmt = (k) => String(Math.round(k * f));
+  spec.begin();
+  a.forEach((v, i) => { if (Math.abs(v) > 0.001) spec.rect(i + 1 - 0.18, 0, i + 1 + 0.18, Math.abs(v), "--c1"); });
+  spec.end();
+  if (tone) { tone.setAmps(a.some((v) => v) ? a : [0.0001]); tone.setFreq(f); }
+  const nz = a.map((v, i) => (Math.abs(v) > 0.001 ? i + 1 : 0)).filter(Boolean);
+  document.getElementById("readout").innerHTML =
+    `${noteName(note())}，基频 <b>${f.toFixed(1)} Hz</b>。有声音的谐波：${nz.length ? nz.join("、") + " 次" : "没有"}` +
+    (nz.length ? `，最高到 ${(nz.at(-1) * f).toFixed(0)} Hz；谐波重心 <b>${brightness(a).toFixed(2)}</b>（1 最暗，越大越亮）。` : "。") +
+    (a[0] === 0 && nz.length ? " 基频是 0，可你还是能听出原来的音高。" : "");
+  wavePlot.canvas.setAttribute("aria-label", `波形，谐波 ${nz.join("、")}`);
+  spec.canvas.setAttribute("aria-label", "频谱：" + a.map((v, i) => `${i + 1} 次 ${Math.abs(v).toFixed(2)}`).join("，"));
+}
+wavePlot.draw = spec.draw = update;
+loadShape();
+</script>
+</body>
+</html>

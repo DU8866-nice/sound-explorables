@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>动手玩声音 · 5 个互动实验看懂合成器和乐理</title>
+<meta name="description" content="为什么小提琴和长笛音色不同、合成器的 ADSR 和滤波器在干什么、钢琴上的大三度为什么“走音”、鼓机的摇摆是怎么回事：在浏览器里边听边看，5 个互动实验。免费、开源、不用安装。">
+<link rel="stylesheet" href="assets/style.css">
+<link rel="icon" href="assets/icon.svg">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="site">
+  <a class="brand" href="./">动手玩声音</a>
+  <nav aria-label="站点"><a href="labs/waveform.html">从实验 1 开始</a><a href="https://github.com/DU8866-nice/sound-explorables">GitHub</a></nav>
+</header>
+<main id="main">
+  <section class="hero">
+    <p class="eyebrow">Sound Explorables · 开源 · 不用安装 · 打开就能听</p>
+    <h1>动手玩声音</h1>
+    <p class="lede">同样是“啦”，钢琴、小提琴、合成器听起来完全不一样，差在哪？合成器上那排 A、D、S、R 旋钮和“Cutoff”是什么？为什么钢琴上的和弦其实都有一点点不准？这里有 5 个浏览器里的互动实验，每一个都能边听边看：声音全部由网页现场合成，没有一个录音文件。</p>
+    <div class="bench">
+      <div class="controls">
+        <span>先试试：按住琴键（也可以 Tab 选中后按住空格）</span>
+        <label>音色
+          <select id="hero-shape"><option value="sine">正弦波（像音叉）</option><option value="triangle">三角波（像长笛）</option><option value="square">方波（像游戏机）</option><option value="saw" selected>锯齿波（像铜管、合成器）</option></select>
+        </label>
+      </div>
+      <div class="piano" id="hero-piano" aria-label="琴键，按住发声"></div>
+      <p class="stats" id="hero-stats" aria-live="polite"></p>
+    </div>
+  </section>
+
+  <h2>实验目录</h2>
+  <ol class="cards">
+    <li class="card">
+      <span class="n">实验 1</span>
+      <h3><a href="labs/waveform.html">波形与音色</a></h3>
+      <p>任何声音都能拆成一串正弦波。拖动 8 根谐波滑块，自己拼出方波、锯齿波，再听听“缺失的基频”。</p>
+      <div class="tags"><span>谐波</span><span>频谱</span><span>傅里叶</span></div>
+    </li>
+    <li class="card">
+      <span class="n">实验 2</span>
+      <h3><a href="labs/adsr.html">包络 ADSR</a></h3>
+      <p>同一个波形，换一条音量曲线，就从钢琴变成弦乐、拨弦、风琴。用琴键边弹边调。</p>
+      <div class="tags"><span>Attack</span><span>Release</span><span>音色</span></div>
+    </li>
+    <li class="card">
+      <span class="n">实验 3</span>
+      <h3><a href="labs/filter.html">滤波器</a></h3>
+      <p>减法合成：拉低截止频率，谐波一根根被削掉；调高共振，听电子乐里的“哇”声。</p>
+      <div class="tags"><span>低通</span><span>共振 Q</span><span>减法合成</span></div>
+    </li>
+    <li class="card">
+      <span class="n">实验 4</span>
+      <h3><a href="labs/intervals.html">音程与调律</a></h3>
+      <p>纯律和十二平均律放在一起听。大三度高了 14 音分，每秒拍 10 次，看得见也听得见。</p>
+      <div class="tags"><span>音分</span><span>平均律</span><span>拍音</span></div>
+    </li>
+    <li class="card">
+      <span class="n">实验 5</span>
+      <h3><a href="labs/sequencer.html">节奏与音序器</a></h3>
+      <p>4 轨 × 16 格的鼓机。点亮格子、改速度、加摇摆，拼出动次打次和嘻哈律动。</p>
+      <div class="tags"><span>BPM</span><span>摇摆</span><span>鼓机</span></div>
+    </li>
+  </ol>
+
+  <h2>适合谁</h2>
+  <ul class="points">
+    <li>刚开始玩编曲软件（库乐队、FL Studio、Ableton），对着满屏旋钮不知道从哪下手的人。</li>
+    <li>在用 Suno 之类的 AI 写歌，想知道提示词里的“synth pad”“lo-fi”“swing”到底指什么声音的人。</li>
+    <li>学信号与系统、数字信号处理的同学：频谱、滤波器、零极点在这里都能听见。</li>
+  </ul>
+
+  <h2>关于</h2>
+  <p>每个实验都配了“动手试试”的步骤、公式和要点。声音由浏览器自带的 Web Audio 现场合成；画图用的数学写在独立的 <code>sound.js</code> 里，并有单元测试检查：加法合成逼近方波、ADSR 的释放从当前音量开始、低通在 Q = 0.707 时截止处正好 −3 dB、平均律和纯律的音分差、纯律大三度没有拍音、摇摆的时间偏移。建议戴耳机，第一次播放前先把音量调小。发现错误或者想加新实验，欢迎到 <a href="https://github.com/DU8866-nice/sound-explorables">GitHub</a> 提 issue 或 PR。</p>
+</main>
+<footer>动手玩声音 · MIT 许可证 · <a href="https://github.com/DU8866-nice/sound-explorables">GitHub</a></footer>
+
+<script type="module">
+import { harmonics, midiToFreq, noteName, solfege, isBlack } from "./assets/sound.js";
+import { noteOn, setVolume, piano } from "./assets/audio.js";
+
+const shape = document.getElementById("hero-shape");
+const ENV = { a: 0.01, d: 0.25, s: 0.6, r: 0.35 };
+const stats = document.getElementById("hero-stats");
+const show = (m) => {
+  const f = midiToFreq(m);
+  stats.innerHTML = `<span>${solfege(m)}（${noteName(m)}）</span><span>频率 <b>${f.toFixed(1)} Hz</b></span>` +
+    `<span>空气里的波长约 <b>${(343 / f).toFixed(2)} 米</b></span><span>（<a href="labs/waveform.html">去实验 1 看它的波形和谐波</a>）</span>`;
+};
+piano(document.getElementById("hero-piano"), {
+  from: 60, to: 72,
+  label: (m) => (isBlack(m) ? "" : solfege(m)),
+  onDown: (m) => { setVolume(0.25); show(m); return noteOn({ amps: harmonics(shape.value, 16), freq: midiToFreq(m), env: ENV, peak: 0.5 }); },
+  onUp: (m, h) => h.off(),
+});
+show(69);
+</script>
+</body>
+</html>

@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音程与调律 · 动手玩声音</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="../assets/icon.svg">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="site">
+  <a class="brand" href="../">动手玩声音</a>
+  <nav aria-label="翻页"><a href="filter.html">← 滤波器</a><a href="sequencer.html">节奏与音序器 →</a></nav>
+</header>
+<main id="main">
+  <p class="eyebrow">实验 4 · 乐理</p>
+  <h1>音程与调律：钢琴上的大三度，其实是“走音”的</h1>
+  <p class="lede">两个音的频率成简单的整数比（2:1、3:2、5:4），它们的谐波会重合，听起来就和谐，这叫纯律。可钢琴用的是十二平均律：把一个八度平均切成 12 份，每个半音都是 2 的 12 次方根倍。这样任何调都能弹，代价是除了八度，所有音程都和纯律差了一点。大三度差得最多，两个音的谐波对不齐，就会听到“哇哇哇”的拍音。</p>
+
+  <section class="bench" aria-label="实验台">
+    <div class="controls">
+      <button id="playEt" class="play" type="button">▶ 平均律</button>
+      <button id="playJust" class="play" type="button">▶ 纯律</button>
+      <label>音程
+        <select id="iv"></select>
+      </label>
+      <label for="root">根音 <input id="root" type="range" min="48" max="72" step="1" value="60"> <output for="root"></output></label>
+      <label for="vol">音量 <input id="vol" type="range" min="0" max="0.6" step="0.01" value="0.25"> <output for="vol"></output></label>
+    </div>
+    <div class="plots" style="grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr))">
+      <figure>
+        <canvas id="beat" role="img" aria-label="两个音最接近的一对谐波叠加后的波形"></canvas>
+        <figcaption>两个音里“本该重合”的那对谐波叠加 1 秒：起伏一次就是一个拍
+          <span class="key"><i style="background:var(--c2)"></i>平均律</span>
+          <span class="key"><i style="background:var(--c3)"></i>纯律</span>
+        </figcaption>
+      </figure>
+      <figure>
+        <canvas id="cents" role="img" aria-label="各个音程平均律和纯律的音分差"></canvas>
+        <figcaption>每个音程，平均律比纯律高（正）或低（负）多少音分（100 音分 = 1 个半音）</figcaption>
+      </figure>
+    </div>
+    <p class="readout" id="readout" aria-live="polite"></p>
+  </section>
+
+  <h2>动手试试</h2>
+  <ol class="try">
+    <li>默认是大三度：先点“纯律”，再点“平均律”。纯律的声音稳稳的；平均律的里面有一个每秒十来次的颤动，看左图的起伏就是它。</li>
+    <li>换成纯五度：两种几乎听不出差别，只差 2 音分。这就是为什么吉他手用五度和弦（power chord）时，失真开得再大也很干净。</li>
+    <li>把根音调高：拍音变快。拍频等于那对谐波的频率差，音越高，同样的音分差对应的频率差越大。</li>
+    <li>看右图：大三度高了 14 音分，小三度低了 16 音分，大六度高了 16 音分。合唱团、弦乐四重奏不受键盘限制，常常会不自觉地唱（拉）成纯律。</li>
+  </ol>
+
+  <h2>原理</h2>
+  <p>平均律里相差 <var>n</var> 个半音的两个音，频率比是</p>
+  <p class="formula"><var>r</var><sub>平均律</sub> = 2<sup><var>n</var>/12</sup></p>
+  <p>音分把频率比换成“半音的百分之一”：cents(<var>r</var>) = 1200 log<sub>2</sub> <var>r</var>。纯律大三度是 5:4，即 386.3 音分；平均律大三度是 400 音分，高了 13.7 音分。</p>
+  <p>频率比为 <var>p</var>:<var>q</var> 的两个音，下面那个音的第 <var>p</var> 个谐波和上面那个音的第 <var>q</var> 个谐波本该重合。比例有一点偏差时，这两个谐波的频率差就是每秒的拍数：</p>
+  <p class="formula">拍频 = |<var>q</var> · <var>f</var><sub>高</sub> − <var>p</var> · <var>f</var><sub>低</sub>|</p>
+
+  <h2>要点</h2>
+  <ul class="points">
+    <li>两个频率相近的正弦波相加，振幅会以它们的频率差忽大忽小，这就是拍。调音师就是靠数拍来给钢琴调律的。</li>
+    <li>平均律是一种妥协：牺牲一点和谐，换来任意转调的自由。巴赫的《平均律钢琴曲集》用的其实是一类“良律”，也是为了在各个调上都能弹。</li>
+  </ul>
+
+  <nav class="pager" aria-label="翻页"><a href="filter.html">← 实验 3 滤波器</a><a href="sequencer.html">实验 5 节奏与音序器 →</a></nav>
+</main>
+<footer>动手玩声音 · <a href="https://github.com/DU8866-nice/sound-explorables">GitHub</a></footer>
+
+<script type="module">
+import { Plot, control } from "../assets/plot.js";
+import { INTERVALS, etRatio, cents, beatRate, midiToFreq, noteName } from "../assets/sound.js";
+import { pluck, setVolume } from "../assets/audio.js";
+
+const ivEl = document.getElementById("iv");
+ivEl.innerHTML = INTERVALS.filter((x) => x.semis > 0).map((x) => `<option value="${x.name}" ${x.name === "大三度" ? "selected" : ""}>${x.name}（${x.just[0]}:${x.just[1]}）</option>`).join("");
+const iv = control("iv", draw);
+const root = control("root", draw, (v) => `${noteName(v)}（${midiToFreq(v).toFixed(1)} Hz）`);
+const vol = control("vol", () => setVolume(vol()), (v) => `${Math.round(v * 100)}%`);
+
+const beat = new Plot(document.getElementById("beat"), { x: [0, 1], y: [-5, 5], xLabel: "时间 / 秒", yTicks: [] });
+const centsPlot = new Plot(document.getElementById("cents"), { x: [0.4, 6.6], y: [-20, 20], xTicks: [1, 2, 3, 4, 5, 6], yTicks: [-20, -10, 0, 10, 20], pad: { b: 34 } });
+const SHOWN = INTERVALS.filter((x) => x.semis > 0);
+centsPlot.o.xFmt = (x) => SHOWN[x - 1]?.name ?? "";
+
+const TIMBRE = [1, 0.7, 0.55, 0.45, 0.4, 0.3, 0.25, 0.2];
+const ENV = { a: 0.02, d: 0.3, s: 0.7, r: 0.4 };
+function play(just) {
+  setVolume(vol());
+  const x = INTERVALS.find((v) => v.name === iv()), f1 = midiToFreq(root());
+  const f2 = just ? (f1 * x.just[0]) / x.just[1] : f1 * etRatio(x.semis);
+  for (const f of [f1, f2]) pluck({ amps: TIMBRE, freq: f, env: ENV, hold: 2.6, peak: 0.5 });
+}
+document.getElementById("playEt").addEventListener("click", () => play(false));
+document.getElementById("playJust").addEventListener("click", () => play(true));
+
+function draw() {
+  const x = INTERVALS.find((v) => v.name === iv()), f1 = midiToFreq(root());
+  const [p, q] = x.just;
+  const fEt = f1 * etRatio(x.semis), fJust = (f1 * p) / q;
+  const bEt = beatRate(f1, fEt, [p, q]), bJust = beatRate(f1, fJust, [p, q]);
+  // 只画那一对谐波的叠加，并把载波频率缩小，让起伏看得清楚；上面是平均律，下面是纯律
+  const sig = (b) => (t) => Math.cos(2 * Math.PI * 30 * t) + Math.cos(2 * Math.PI * (30 + b) * t);
+  beat.begin()
+    .fn((t) => 2.6 + 2 * Math.abs(Math.cos(Math.PI * bEt * t)), "--c2", 1, [4, 3], 800)
+    .fn((t) => 2.6 + sig(bEt)(t), "--c2", 1.3, [], 1600)
+    .fn((t) => -2.6 + sig(bJust)(t), "--c3", 1.3, [], 1600)
+    .text("平均律", 0.01, 4.9, "--c2", "left", "top", 12, 700)
+    .text("纯律", 0.01, -0.3, "--c3", "left", "top", 12, 700)
+    .end();
+
+  centsPlot.begin().hline(0, "--axis", [], 1);
+  SHOWN.forEach((v, i) => {
+    const d = cents(etRatio(v.semis)) - cents(v.just[0] / v.just[1]);
+    centsPlot.rect(i + 1 - 0.32, 0, i + 1 + 0.32, d, v.name === x.name ? "--c1" : "--ghost-soft");
+    centsPlot.text(`${d > 0 ? "+" : ""}${d.toFixed(1)}`, i + 1, d + (d >= 0 ? 1 : -1), "--ink", "center", d >= 0 ? "bottom" : "top", 11, 600);
+  });
+  centsPlot.end();
+
+  const d = cents(fEt / f1) - cents(fJust / f1);
+  document.getElementById("readout").innerHTML =
+    `${noteName(root())} 上的${x.name}：纯律 ${p}:${q}，上面的音是 <b>${fJust.toFixed(2)} Hz</b>；平均律是 <b>${fEt.toFixed(2)} Hz</b>，${d >= 0 ? "高" : "低"} ${Math.abs(d).toFixed(1)} 音分。` +
+    ` 低音的第 ${p} 个谐波和高音的第 ${q} 个谐波（约 ${(p * f1).toFixed(0)} Hz）在平均律下每秒拍 <b>${bEt.toFixed(1)}</b> 次，纯律下 ${bJust < 0.05 ? "<b>不拍</b>" : `${bJust.toFixed(1)} 次`}。`;
+  beat.canvas.setAttribute("aria-label", `平均律每秒 ${bEt.toFixed(1)} 拍，纯律 ${bJust.toFixed(1)} 拍`);
+  centsPlot.canvas.setAttribute("aria-label", "平均律和纯律的音分差：" + SHOWN.map((v) => `${v.name} ${(cents(etRatio(v.semis)) - cents(v.just[0] / v.just[1])).toFixed(1)}`).join("，"));
+}
+beat.draw = centsPlot.draw = draw;
+draw();
+</script>
+</body>
+</html>

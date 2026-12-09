@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>节奏与音序器 · 动手玩声音</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="../assets/icon.svg">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="site">
+  <a class="brand" href="../">动手玩声音</a>
+  <nav aria-label="翻页"><a href="intervals.html">← 音程与调律</a><a href="../">回到目录</a></nav>
+</header>
+<main id="main">
+  <p class="eyebrow">实验 5 · 节奏</p>
+  <h1>节奏与音序器：16 个格子，拼出一段鼓点</h1>
+  <p class="lede">电子音乐里的鼓机把一小节切成 16 格（十六分音符），每格决定要不要响一下。四种声音全是浏览器现场合成的：底鼓是音高快速下滑的正弦波，军鼓是一阵噪声，踩镲是只留高频的极短噪声。点亮格子、改速度、加一点摇摆，感受节奏是怎么“律动”起来的。</p>
+
+  <section class="bench" aria-label="实验台">
+    <div class="controls">
+      <button id="play" class="play" type="button" aria-pressed="false">▶ 播放</button>
+      <label>预设
+        <select id="preset">
+          <option value="house" selected>动次打次（四踩）</option>
+          <option value="rock">摇滚</option>
+          <option value="hiphop">嘻哈</option>
+          <option value="empty">清空</option>
+        </select>
+      </label>
+      <label for="bpm">速度 <input id="bpm" type="range" min="60" max="180" step="1" value="120"> <output for="bpm"></output></label>
+      <label for="swing">摇摆 <input id="swing" type="range" min="0" max="0.5" step="0.01" value="0"> <output for="swing"></output></label>
+      <label for="vol">音量 <input id="vol" type="range" min="0" max="0.6" step="0.01" value="0.3"> <output for="vol"></output></label>
+    </div>
+    <div class="grid16" id="grid" role="group" aria-label="鼓机格子"></div>
+    <figure>
+      <canvas id="timing" role="img" aria-label="16 步的触发时刻"></canvas>
+      <figcaption>一小节里 16 步的触发时刻：加了摇摆，每两步里的第二步会往后推
+        <span class="key"><i style="background:var(--ghost)"></i>平均</span>
+        <span class="key"><i style="background:var(--c1)"></i>实际</span>
+      </figcaption>
+    </figure>
+    <p class="readout" id="readout" aria-live="polite"></p>
+  </section>
+
+  <h2>动手试试</h2>
+  <ol class="try">
+    <li>“动次打次”：底鼓每拍一下（第 1、5、9、13 格），反拍是踩镲。几乎所有浩室、迪斯科都建立在这个骨架上。</li>
+    <li>换成“嘻哈”，把摇摆调到 0.3 左右：反拍的踩镲往后拖了一点，立刻有了晃起来的感觉。这就是“swing”或“groove”。</li>
+    <li>把速度从 120 调到 70：同一段鼓点变成了慢歌的感觉；调到 170，像鼓打贝斯。</li>
+    <li>自己点格子：去掉第 1 格的底鼓，整段节奏好像“找不到第一拍”了。强拍在哪，决定了我们怎么数拍子。</li>
+  </ol>
+
+  <h2>原理</h2>
+  <p>速度 BPM 是每分钟的拍数，一拍是一个四分音符，分成 4 个十六分音符：</p>
+  <p class="formula">一步的时长 = 60 / BPM / 4 秒</p>
+  <p>摇摆的做法是：每两步一组，把第二步往后推 swing × 一步时长。swing = 0 时完全平均；swing 约 0.33 时，前后两步的时长比是 2:1，接近三连音的感觉。</p>
+  <p>为了节拍准确，页面没有用定时器直接发声，而是每 25 毫秒看一眼接下来 0.1 秒内有哪些步要响，提前交给 Web Audio 在精确的时刻播放。</p>
+
+  <h2>要点</h2>
+  <ul class="points">
+    <li>人对节奏的误差非常敏感，几毫秒的偏差就能感觉到“不稳”，所以音频程序都要提前排好时间，而不能等到那一刻再发声。</li>
+    <li>真实的鼓机采样也好、合成也好，原理都是这 16 格；从这里出发，就是 FL Studio、Ableton 这类软件的“钢琴卷帘”。</li>
+  </ul>
+
+  <nav class="pager" aria-label="翻页"><a href="intervals.html">← 实验 4 音程与调律</a><a href="../">回到目录</a></nav>
+</main>
+<footer>动手玩声音 · <a href="https://github.com/DU8866-nice/sound-explorables">GitHub</a></footer>
+
+<script type="module">
+import { Plot, control } from "../assets/plot.js";
+import { stepTime, midiToFreq } from "../assets/sound.js";
+import { audio, drum, pluck, setVolume } from "../assets/audio.js";
+
+const TRACKS = [
+  { id: "kick", name: "底鼓" },
+  { id: "snare", name: "军鼓" },
+  { id: "hat", name: "踩镲" },
+  { id: "bass", name: "贝斯" },
+];
+const P = (s) => s.split("").map((c) => c === "x");
+const PRESETS = {
+  house: { kick: "x...x...x...x...", snare: "....x.......x...", hat: "..x...x...x...x.", bass: "..x...x...x..x.x" },
+  rock: { kick: "x.......x.x.....", snare: "....x.......x...", hat: "x.x.x.x.x.x.x.x.", bass: "x.......x.x....." },
+  hiphop: { kick: "x......x..x.....", snare: "....x.......x...", hat: "x.x.x.x.x.x.x.xx", bass: "x......x..x....." },
+  empty: { kick: "................", snare: "................", hat: "................", bass: "................" },
+};
+let pattern = {};
+
+const grid = document.getElementById("grid");
+grid.innerHTML = `<span></span>` + Array.from({ length: 16 }, (_, i) => `<span class="head">${i % 4 === 0 ? i / 4 + 1 : "·"}</span>`).join("") +
+  TRACKS.map((t) => `<span class="name">${t.name}</span>` + Array.from({ length: 16 }, (_, i) => `<button type="button" data-t="${t.id}" data-i="${i}" aria-pressed="false" aria-label="${t.name} 第 ${i + 1} 步"></button>`).join("")).join("");
+const cells = [...grid.querySelectorAll("button")];
+cells.forEach((b) => b.addEventListener("click", () => {
+  const t = b.dataset.t, i = +b.dataset.i;
+  pattern[t][i] = !pattern[t][i];
+  b.setAttribute("aria-pressed", String(pattern[t][i]));
+  draw();
+}));
+function load() {
+  const p = PRESETS[document.getElementById("preset").value];
+  pattern = Object.fromEntries(TRACKS.map((t) => [t.id, P(p[t.id])]));
+  cells.forEach((b) => b.setAttribute("aria-pressed", String(pattern[b.dataset.t][+b.dataset.i])));
+  draw();
+}
+document.getElementById("preset").addEventListener("input", load);
+
+const bpm = control("bpm", draw, (v) => `${v} BPM`);
+const swing = control("swing", draw, (v) => v.toFixed(2));
+const vol = control("vol", () => setVolume(vol()), (v) => `${Math.round(v * 100)}%`);
+const timing = new Plot(document.getElementById("timing"), { x: [0, 2], y: [0, 2], xLabel: "时间 / 秒", yTicks: [], pad: { l: 12 } });
+
+// 提前排程：每 25 毫秒，把接下来 0.1 秒内要响的步交给 Web Audio
+let timer = 0, startAt = 0, nextStep = 0, bar = 0;
+const BASS_ENV = { a: 0.005, d: 0.15, s: 0.4, r: 0.08 };
+function schedule() {
+  const { ctx } = audio();
+  const barLen = (60 / bpm()) * 4;
+  while (true) {
+    const t = startAt + bar * barLen + stepTime(nextStep, bpm(), swing());
+    if (t > ctx.currentTime + 0.1) break;
+    for (const tr of TRACKS) {
+      if (!pattern[tr.id][nextStep]) continue;
+      if (tr.id === "bass") pluck({ amps: [1, 0.5, 0.33, 0.25, 0.2, 0.16], freq: midiToFreq(33), env: BASS_ENV, hold: 60 / bpm() / 4 * 0.9, when: t, peak: 0.6, filter: { type: "lowpass", freq: 600, q: 4 } });
+      else drum(tr.id, t);
+    }
+    const step = nextStep, delay = Math.max(0, (t - ctx.currentTime) * 1000);
+    setTimeout(() => { cells.forEach((b) => b.classList.toggle("now", +b.dataset.i === step)); }, delay);
+    nextStep++;
+    if (nextStep === 16) { nextStep = 0; bar++; }
+  }
+}
+const playBtn = document.getElementById("play");
+playBtn.addEventListener("click", () => {
+  if (timer) { clearInterval(timer); timer = 0; cells.forEach((b) => b.classList.remove("now")); }
+  else { setVolume(vol()); const { ctx } = audio(); startAt = ctx.currentTime + 0.05; nextStep = 0; bar = 0; schedule(); timer = setInterval(schedule, 25); }
+  playBtn.setAttribute("aria-pressed", String(!!timer));
+  playBtn.textContent = timer ? "■ 停止" : "▶ 播放";
+});
+
+function draw() {
+  const B = bpm(), S = swing(), barLen = (60 / B) * 4, dur = 60 / B / 4;
+  timing.o.x = [0, barLen];
+  timing.o.xTicks = [0, 1, 2, 3, 4].map((k) => (k * barLen) / 4);
+  timing.o.xFmt = (v) => v.toFixed(2);
+  timing.begin();
+  for (let i = 0; i < 16; i++) {
+    const even = i * dur, real = stepTime(i, B, S);
+    timing.line([even, even], [1.1, 1.9], "--ghost", 1.5);
+    timing.line([real, real], [0.1, 0.9], "--c1", i % 4 === 0 ? 3 : 2);
+    const hit = TRACKS.filter((t) => pattern[t.id]?.[i]).length;
+    if (hit) timing.dot(real, 0.5, "--c1", 2 + hit * 1.5);
+  }
+  timing.text("平均", 0.005, 1.5, "--muted", "left", "middle", 11).text("实际", 0.005, 0.5, "--muted", "left", "middle", 11);
+  timing.end();
+  const hits = Object.values(pattern).reduce((s, row) => s + row.filter(Boolean).length, 0);
+  document.getElementById("readout").innerHTML =
+    `${B} BPM：一拍 <b>${(60 / B).toFixed(3)} 秒</b>，一步（十六分音符）<b>${Math.round(dur * 1000)} 毫秒</b>，一小节 ${barLen.toFixed(2)} 秒。` +
+    (S > 0 ? ` 摇摆 ${S.toFixed(2)}：每组的第二步推迟 <b>${Math.round(S * dur * 1000)} 毫秒</b>，前后两步的时长比约 ${((1 + S) / (1 - S)).toFixed(2)}:1。` : " 没有摇摆，每一步完全平均。") +
+    ` 这一小节一共 ${hits} 次发声。`;
+  timing.canvas.setAttribute("aria-label", `16 步的触发时刻，摇摆 ${S.toFixed(2)}`);
+}
+timing.draw = draw;
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>包络 ADSR · 动手玩声音</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="../assets/icon.svg">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="site">
+  <a class="brand" href="../">动手玩声音</a>
+  <nav aria-label="翻页"><a href="waveform.html">← 波形与音色</a><a href="filter.html">滤波器 →</a></nav>
+</header>
+<main id="main">
+  <p class="eyebrow">实验 2 · 包络</p>
+  <h1>包络 ADSR：声音是怎么“开始”和“结束”的</h1>
+  <p class="lede">把钢琴录音的开头剪掉，很多人就听不出是钢琴了。一个音的音量怎么随时间变化，和谐波一样决定了它像什么乐器。合成器用四个数描述这个变化：起音（Attack）、衰减（Decay）、持续（Sustain）、释放（Release）。调好参数，按住下面的琴键试试。</p>
+
+  <section class="bench" aria-label="实验台">
+    <div class="controls">
+      <label>预设
+        <select id="preset">
+          <option value="piano" selected>钢琴（快起音、慢慢衰减）</option>
+          <option value="strings">弦乐（慢起音、长持续）</option>
+          <option value="pluck">拨弦（瞬间起音、很快消失）</option>
+          <option value="organ">风琴（开关一样）</option>
+          <option value="pad">铺底音色（慢进慢出）</option>
+        </select>
+      </label>
+      <label for="vol">音量 <input id="vol" type="range" min="0" max="0.6" step="0.01" value="0.25"> <output for="vol"></output></label>
+    </div>
+    <div class="controls">
+      <label for="a">起音 A <input id="a" type="range" min="0" max="2" step="0.01"> <output for="a"></output></label>
+      <label for="d">衰减 D <input id="d" type="range" min="0" max="2" step="0.01"> <output for="d"></output></label>
+      <label for="s">持续 S <input id="s" type="range" min="0" max="1" step="0.01"> <output for="s"></output></label>
+      <label for="r">释放 R <input id="r" type="range" min="0" max="3" step="0.01"> <output for="r"></output></label>
+      <label for="hold">图里按住多久 <input id="hold" type="range" min="0.05" max="3" step="0.05" value="1"> <output for="hold"></output></label>
+    </div>
+    <figure>
+      <canvas id="env" role="img" aria-label="音量包络"></canvas>
+      <figcaption>音量随时间的变化（虚线是松开琴键的时刻）</figcaption>
+    </figure>
+    <div class="piano" id="piano" aria-label="琴键，按住发声，也可以用 Tab 选中后按住空格"></div>
+    <p class="readout" id="readout" aria-live="polite"></p>
+  </section>
+
+  <h2>动手试试</h2>
+  <ol class="try">
+    <li>“钢琴”：按住琴键，声音一开始最响，然后慢慢变弱，松开后很快停下。真钢琴就是这样：锤子敲一下弦，能量只会越来越少。</li>
+    <li>换成“弦乐”：起音慢了，声音像是被琴弓“拉”出来的。把起音 A 从 0.5 秒调到 0，马上就不像弦乐了。</li>
+    <li>把“图里按住多久”调到比起音还短：在声音还没升到最高时就松开，释放从当时的音量开始，不会先跳到持续电平。</li>
+    <li>把持续 S 调到 0：不管按多久，声音都会自己消失，像吉他、木琴这类敲击和拨弦乐器。</li>
+  </ol>
+
+  <h2>原理</h2>
+  <ul class="points">
+    <li><strong>A 起音</strong>：从按下到达到最大音量的时间。</li>
+    <li><strong>D 衰减</strong>：从最大音量降到持续电平的时间。</li>
+    <li><strong>S 持续</strong>：按住不放时保持的音量（0 到 1 之间的比例，不是时间）。</li>
+    <li><strong>R 释放</strong>：松开后降到无声的时间。</li>
+  </ul>
+  <p>本页用的是折线包络，浏览器的 Web Audio 用 <code>linearRampToValueAtTime</code> 在这几个点之间插值。很多硬件合成器用指数曲线，听起来更自然，但四个参数的意思一样。</p>
+
+  <h2>要点</h2>
+  <ul class="points">
+    <li>包络不只能控制音量，也能控制滤波器的截止频率（下一个实验），让声音在一个音的过程中由亮变暗。</li>
+    <li>起音时间为 0 时，波形会突然开始，可能听到“咔哒”声；本页最短保留了 3 毫秒。</li>
+  </ul>
+
+  <nav class="pager" aria-label="翻页"><a href="waveform.html">← 实验 1 波形与音色</a><a href="filter.html">实验 3 滤波器 →</a></nav>
+</main>
+<footer>动手玩声音 · <a href="https://github.com/DU8866-nice/sound-explorables">GitHub</a></footer>
+
+<script type="module">
+import { Plot, control } from "../assets/plot.js";
+import { adsr, harmonics, midiToFreq, noteName, solfege } from "../assets/sound.js";
+import { noteOn, piano, setVolume } from "../assets/audio.js";
+
+const PRESETS = {
+  piano: { a: 0.005, d: 1.2, s: 0.2, r: 0.3, amps: [1, 0.6, 0.35, 0.25, 0.15, 0.1, 0.06, 0.04] },
+  strings: { a: 0.45, d: 0.3, s: 0.85, r: 0.7, amps: harmonics("saw", 8) },
+  pluck: { a: 0.002, d: 0.35, s: 0, r: 0.15, amps: [1, 0.5, 0.4, 0.2, 0.15, 0.08, 0.05, 0.03] },
+  organ: { a: 0.01, d: 0.01, s: 1, r: 0.03, amps: [1, 0.8, 0, 0.6, 0, 0, 0, 0.4] },
+  pad: { a: 1.2, d: 0.8, s: 0.7, r: 2, amps: harmonics("triangle", 8) },
+};
+const ids = ["a", "d", "s", "r"];
+const els = Object.fromEntries(ids.map((k) => [k, document.getElementById(k)]));
+const sec = (v) => `${v.toFixed(2)} 秒`;
+const get = Object.fromEntries(ids.map((k) => [k, control(k, () => { presetEl.value = presetEl.value; draw(); }, k === "s" ? (v) => `${Math.round(v * 100)}%` : sec)]));
+const hold = control("hold", draw, sec);
+const vol = control("vol", () => setVolume(vol()), (v) => `${Math.round(v * 100)}%`);
+const presetEl = document.getElementById("preset");
+let amps = PRESETS.piano.amps;
+function load() {
+  const p = PRESETS[presetEl.value];
+  amps = p.amps;
+  for (const k of ids) { els[k].value = p[k]; els[k].dispatchEvent(new Event("input")); }
+  draw();
+}
+presetEl.addEventListener("input", load);
+
+const env = () => Object.fromEntries(ids.map((k) => [k, get[k]()]));
+const plot = new Plot(document.getElementById("env"), { x: [0, 3], y: [0, 1.12], xLabel: "时间 / 秒", yTicks: [0, 0.5, 1] });
+
+piano(document.getElementById("piano"), {
+  from: 60, to: 72,
+  label: (m) => ([1, 3, 6, 8, 10].includes(m % 12) ? "" : solfege(m)),
+  onDown: (m) => { setVolume(vol()); return noteOn({ amps, freq: midiToFreq(m), env: env() }); },
+  onUp: (m, h) => h.off(),
+});
+
+function draw() {
+  const e = env(), H = hold(), end = H + e.r + 0.2;
+  plot.o.x = [0, Math.max(0.5, end)];
+  plot.o.xTicks = null;
+  const xs = [], ys = [];
+  for (let i = 0; i <= 600; i++) { const t = (end * i) / 600; xs.push(t); ys.push(adsr(t, e, H)); }
+  plot.begin();
+  plot.band(0, Math.min(e.a, H)).fill(xs, ys, "--band", 0).line(xs, ys, "--c1", 2.6).vline(H, "--c2", [5, 4], 1.6);
+  const lab = (s, x) => plot.text(s, x, 1.08, "--muted", "center", "top", 12, 600);
+  if (e.a > 0.05 && e.a < H) lab("A", e.a / 2);
+  if (e.d > 0.05 && e.a + e.d < H) lab("D", e.a + e.d / 2);
+  if (H - e.a - e.d > 0.1) lab("S", (e.a + e.d + H) / 2);
+  if (e.r > 0.05) lab("R", H + e.r / 2);
+  plot.end();
+  const early = H < e.a + e.d;
+  document.getElementById("readout").innerHTML =
+    `按住 ${H.toFixed(2)} 秒：${early ? `还没进入持续段就松开了，从 <b>${Math.round(adsr(H, e, H) * 100)}%</b> 的音量开始释放` : `持续在 <b>${Math.round(e.s * 100)}%</b> 的音量`}，松开后 ${e.r.toFixed(2)} 秒归零，整个音长 <b>${(H + e.r).toFixed(2)} 秒</b>。` +
+    (e.s === 0 ? " 持续电平是 0：按得再久，声音也会自己消失。" : "");
+  plot.canvas.setAttribute("aria-label", `包络：起音 ${e.a.toFixed(2)} 秒，衰减 ${e.d.toFixed(2)} 秒，持续 ${Math.round(e.s * 100)}%，释放 ${e.r.toFixed(2)} 秒`);
+}
+plot.draw = draw;
+load();
+</script>
+</body>
+</html>

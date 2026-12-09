@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>滤波器 · 动手玩声音</title>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="icon" href="../assets/icon.svg">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+<header class="site">
+  <a class="brand" href="../">动手玩声音</a>
+  <nav aria-label="翻页"><a href="adsr.html">← 包络 ADSR</a><a href="intervals.html">音程与调律 →</a></nav>
+</header>
+<main id="main">
+  <p class="eyebrow">实验 3 · 减法合成</p>
+  <h1>滤波器：把谐波一刀刀削掉，声音就“暗”下来</h1>
+  <p class="lede">合成器最常见的做法叫减法合成：先用锯齿波这种谐波很丰富的声音，再用滤波器削掉不要的部分。低通滤波器只让低频通过，截止频率越低，声音越闷；把共振（Q）调高，截止频率附近会被放大，出现电子乐里标志性的“哇”声。</p>
+
+  <section class="bench" aria-label="实验台">
+    <div class="controls">
+      <button id="play" class="play" type="button" aria-pressed="false">▶ 播放</button>
+      <label>类型
+        <select id="type"><option value="lowpass" selected>低通</option><option value="highpass">高通</option><option value="bandpass">带通</option></select>
+      </label>
+      <label for="cut">截止频率 <input id="cut" type="range" min="0" max="1" step="0.001" value="0.45"> <output for="cut"></output></label>
+      <label for="q">共振 Q <input id="q" type="range" min="0.5" max="20" step="0.1" value="1"> <output for="q"></output></label>
+    </div>
+    <div class="controls">
+      <label for="note">音高 <input id="note" type="range" min="33" max="69" step="1" value="45"> <output for="note"></output></label>
+      <label><input id="sweep" type="checkbox"> 自动扫动截止频率</label>
+      <label for="vol">音量 <input id="vol" type="range" min="0" max="0.6" step="0.01" value="0.2"> <output for="vol"></output></label>
+    </div>
+    <figure>
+      <canvas id="resp" role="img" aria-label="滤波器的频率响应"></canvas>
+      <figcaption>滤波器的频率响应，和锯齿波各个谐波经过滤波后的音量
+        <span class="key"><i style="background:var(--c1)"></i>频率响应</span>
+        <span class="key"><i style="background:var(--ghost)"></i>谐波原来的音量</span>
+        <span class="key"><i style="background:var(--c2)"></i>滤波后的音量</span>
+      </figcaption>
+    </figure>
+    <p class="readout" id="readout" aria-live="polite"></p>
+  </section>
+
+  <h2>动手试试</h2>
+  <ol class="try">
+    <li>点播放，把截止频率从右拉到左：声音从明亮的“嗡”变成闷闷的“呜”，因为高次谐波一个个被削掉了。</li>
+    <li>把共振 Q 调到 10 以上，再慢慢拖截止频率：截止频率经过哪个谐波，哪个谐波就被放大，像有人在说“哇——哦——”。勾上“自动扫动”听得更清楚。</li>
+    <li>换成高通：低频没了，声音变得又薄又尖，像从老式收音机里传出来。电话的声音也是这样，只保留了大约 300 到 3400 Hz。</li>
+    <li>换成带通、Q 调高：只剩截止频率附近的一两个谐波，听起来像在一根管子里说话。</li>
+  </ol>
+
+  <h2>原理</h2>
+  <p>本页的滤波器是双二阶（biquad）滤波器，系数按 Robert Bristow-Johnson 的 Audio EQ Cookbook 计算，和浏览器 Web Audio 的 BiquadFilterNode 是同一套公式。以低通为例，设 ω = 2π<var>f</var><sub>0</sub>/<var>f<sub>s</sub></var>，α = sin ω / (2<var>Q</var>)：</p>
+  <p class="formula"><var>H</var>(<var>z</var>) = [(1 − cos ω)/2 · (1 + 2<var>z</var><sup>−1</sup> + <var>z</var><sup>−2</sup>)] / [(1 + α) − 2cos ω · <var>z</var><sup>−1</sup> + (1 − α)<var>z</var><sup>−2</sup>]</p>
+  <p><var>Q</var> = 0.707 时截止频率处正好衰减 3 dB，没有共振峰；<var>Q</var> 越大，截止频率处的增益越接近 <var>Q</var> 倍。截止频率以上，每高一个八度大约再衰减 12 dB。</p>
+
+  <h2>要点</h2>
+  <ul class="points">
+    <li>这和信号与系统里的零极点是同一回事：Q 越大，极点越靠近单位圆，共振越尖。</li>
+    <li>真实合成器常让包络（上一个实验）同时控制截止频率，让每个音开头亮、随后变暗，这是拨弦和贝斯音色的关键。</li>
+  </ul>
+
+  <nav class="pager" aria-label="翻页"><a href="adsr.html">← 实验 2 包络 ADSR</a><a href="intervals.html">实验 4 音程与调律 →</a></nav>
+</main>
+<footer>动手玩声音 · <a href="https://github.com/DU8866-nice/sound-explorables">GitHub</a></footer>
+
+<script type="module">
+import { Plot, control } from "../assets/plot.js";
+import { biquad, biquadGain, toDb, harmonics, midiToFreq, noteName } from "../assets/sound.js";
+import { Tone, setVolume, audio } from "../assets/audio.js";
+
+const FS = 48000, NH = 60;
+const amps = harmonics("saw", NH);
+const lg = Math.log10;
+const cutHz = (v) => 40 * 10 ** (v * lg(12000 / 40));
+const fmtHz = (f) => (f >= 1000 ? `${(f / 1000).toFixed(f >= 10000 ? 0 : 1)} kHz` : `${Math.round(f)} Hz`);
+
+const plot = new Plot(document.getElementById("resp"), { x: [lg(30), lg(16000)], y: [-60, 30], xLabel: "频率", yTicks: [-60, -40, -20, 0, 20] });
+plot.o.xTicks = [50, 100, 200, 500, 1000, 2000, 5000, 10000].map(lg);
+plot.o.xFmt = (x) => fmtHz(10 ** x);
+plot.o.yFmt = (v) => `${v} dB`;
+
+const type = control("type", update);
+const cut = control("cut", update, (v) => fmtHz(cutHz(v)));
+const q = control("q", update, (v) => v.toFixed(1));
+const note = control("note", update, (v) => `${noteName(v)}（${midiToFreq(v).toFixed(1)} Hz）`);
+const vol = control("vol", () => setVolume(vol()), (v) => `${Math.round(v * 100)}%`);
+const sweepEl = document.getElementById("sweep"), cutEl = document.getElementById("cut");
+
+let tone = null, raf = 0, phase = 0;
+const playBtn = document.getElementById("play");
+playBtn.addEventListener("click", () => {
+  if (tone) { tone.stop(); tone = null; }
+  else { setVolume(vol()); tone = new Tone({ amps: amps.map((a) => a * 0.6), freq: midiToFreq(note()), filter: { type: type(), freq: cutHz(cut()), q: q() } }); }
+  playBtn.setAttribute("aria-pressed", String(!!tone));
+  playBtn.textContent = tone ? "■ 停止" : "▶ 播放";
+});
+sweepEl.addEventListener("input", () => {
+  cancelAnimationFrame(raf);
+  if (sweepEl.checked) {
+    const step = () => {
+      phase += 0.004;
+      cutEl.value = String(0.2 + 0.6 * (0.5 - 0.5 * Math.cos(2 * Math.PI * phase)));
+      cutEl.dispatchEvent(new Event("input"));
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  }
+});
+
+function update() {
+  const T = type(), F = cutHz(cut()), Q = q(), f0 = midiToFreq(note());
+  const flt = biquad(T, F, Q, FS);
+  if (tone?.filter) {
+    tone.filter.type = T;
+    tone.filter.frequency.setTargetAtTime(F, audio().ctx.currentTime, 0.01);
+    tone.filter.Q.setTargetAtTime(Q, audio().ctx.currentTime, 0.01);
+    tone.setFreq(f0);
+  }
+  const xs = [], ys = [];
+  for (let i = 0; i <= 400; i++) { const x = lg(30) + (i / 400) * (lg(16000) - lg(30)); xs.push(x); ys.push(toDb(biquadGain(flt, 10 ** x, FS), -60)); }
+  plot.begin().hline(0, "--axis", [3, 3], 1).fill(xs, ys, "--band", -60).line(xs, ys, "--c1", 2.6).vline(lg(F), "--c1", [4, 4], 1);
+  let loud = 0, total = 0;
+  amps.forEach((a, i) => {
+    const f = (i + 1) * f0;
+    if (f > 16000) return;
+    const before = toDb(a, -60), after = toDb(a * biquadGain(flt, f, FS), -60);
+    plot.dot(lg(f), before, "--ghost", 2.5);
+    plot.line([lg(f), lg(f)], [-60, after], "--c2", 1.6).dot(lg(f), after, "--c2", 3);
+    total++; if (after > -20) loud++;
+  });
+  plot.end();
+  const peak = toDb(biquadGain(flt, F, FS));
+  document.getElementById("readout").innerHTML =
+    `${{ lowpass: "低通", highpass: "高通", bandpass: "带通" }[T]}，截止频率 <b>${fmtHz(F)}</b>，Q = ${Q.toFixed(1)}，截止处增益 <b>${peak >= 0 ? "+" : ""}${peak.toFixed(1)} dB</b>。` +
+    ` 锯齿波 ${noteName(note())} 画出的 ${total} 个谐波里，滤波后音量还在 −20 dB 以上（基频原音量为 0 dB）的剩 <b>${loud}</b> 个。`;
+  plot.canvas.setAttribute("aria-label", `${T} 滤波器，截止 ${fmtHz(F)}，Q ${Q.toFixed(1)}，剩 ${loud} 个较响的谐波`);
+}
+plot.draw = update;
+update();
+</script>
+</body>
+</html>
